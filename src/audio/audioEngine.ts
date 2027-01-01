@@ -91,12 +91,19 @@ export function createAudioAdapter(): ExtendedAudioAdapter {
   let smallBlastBuffer: AudioBuffer | null = null;
   let customSfxLoading = false;
   let battleOstEl: HTMLAudioElement | null = null;
-  let battleOstIndex = 0;
+  let battleOstIndex = Math.floor(Math.random() * BATTLE_OST_TRACKS.length);
   let fettyWapEl: HTMLAudioElement | null = null;
+
+  const pickNextOstIndex = (current: number): number => {
+    const count = BATTLE_OST_TRACKS.length;
+    if (count <= 1) return 0;
+    const offset = 1 + Math.floor(Math.random() * (count - 1));
+    return (current + offset) % count;
+  };
 
   const advanceBattleOstTrack = (): void => {
     if (disposed || !battleOstEl) return;
-    battleOstIndex = (battleOstIndex + 1) % BATTLE_OST_TRACKS.length;
+    battleOstIndex = pickNextOstIndex(battleOstIndex);
     const nextSrc = BATTLE_OST_TRACKS[battleOstIndex] ?? BATTLE_OST_TRACKS[0];
     battleOstEl.src = nextSrc;
     battleOstEl.currentTime = 0;
