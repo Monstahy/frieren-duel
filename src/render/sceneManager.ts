@@ -271,6 +271,7 @@ export function createSceneAdapter(options?: SceneManagerOptions): SceneAdapter 
       events: readonly SimEvent[],
       rawDt: number,
       settings: UserSettings,
+      localSlot: 0 | 1 = 0,
     ): void {
       if (contextLost || !renderer || !scene || !camHandle || !vfx) return;
 
@@ -422,7 +423,7 @@ export function createSceneAdapter(options?: SceneManagerOptions): SceneAdapter 
       );
 
       // Update fighting camera
-      camHandle.update(state, settings.cameraMode, elapsed, safeDt);
+      camHandle.update(state, settings.cameraMode, elapsed, safeDt, localSlot);
 
       // Hide/fade columns that sit between the camera and the fighters
       targetPosA.set(state.fighters[0].pos.x, state.fighters[0].pos.y + 1.2, state.fighters[0].pos.z);

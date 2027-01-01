@@ -4,7 +4,7 @@ import type { SimState } from '../sim/types';
 
 export interface FightingCameraHandle {
   camera: THREE.PerspectiveCamera;
-  update(state: SimState, mode: CameraMode, time: number, dt: number): void;
+  update(state: SimState, mode: CameraMode, time: number, dt: number, localSlot?: 0 | 1): void;
   addShake(intensity: number, duration?: number): void;
   addFovKick(deltaFov: number): void;
   getBasisXZ(): CameraBasisXZ;
@@ -68,7 +68,7 @@ export function createFightingCamera(aspect = 16 / 9): FightingCameraHandle {
       const rz = fx;
       return { rightX: rx, rightZ: rz, forwardX: fx, forwardZ: fz };
     },
-    update(state: SimState, mode: CameraMode, time: number, dt: number) {
+    update(state: SimState, mode: CameraMode, time: number, dt: number, localSlot: 0 | 1 = 0) {
       const safeDt = Math.min(Math.max(dt, 0.001), 0.05);
       const f0 = state.fighters[0];
       const f1 = state.fighters[1];
@@ -138,12 +138,19 @@ export function createFightingCamera(aspect = 16 / 9): FightingCameraHandle {
         const sideZ = lastForwardXZ.x;
 
         if (mode === 'over_shoulder') {
+          const self = state.fighters[localSlot];
+          const foe = state.fighters[localSlot === 0 ? 1 : 0];
+          const fwdSign = localSlot === 0 ? 1 : -1;
+          const aimX = lastForwardXZ.x * fwdSign;
+          const aimZ = lastForwardXZ.y * fwdSign;
+          const rightX = -aimZ;
+          const rightZ = aimX;
           const backDist = THREE.MathUtils.clamp(5.2 + totalDist * 0.16, 5.2, 12.0);
-          desiredLook.set(f1.pos.x, f1.pos.y + 1.3, f1.pos.z);
+          desiredLook.set(foe.pos.x, foe.pos.y + 1.3, foe.pos.z);
           desiredPos.set(
-            f0.pos.x - lastForwardXZ.x * backDist + sideX * 1.9,
-            f0.pos.y + 2.45 + Math.max(0, (f1.pos.y - f0.pos.y) * 0.25),
-            f0.pos.z - lastForwardXZ.y * backDist + sideZ * 1.9,
+            self.pos.x - aimX * backDist + rightX * 1.9,
+            self.pos.y + 2.45 + Math.max(0, (foe.pos.y - self.pos.y) * 0.25),
+            self.pos.z - aimZ * backDist + rightZ * 1.9,
           );
         } else if (mode === 'side_bias') {
           // Crisp 2.5D classic arena framing

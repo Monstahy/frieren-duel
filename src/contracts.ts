@@ -505,6 +505,7 @@ export interface SceneAdapter {
     events: readonly SimEvent[],
     rawDt: number,
     settings: UserSettings,
+    localSlot?: 0 | 1,
   ): void;
   getCameraBasisXZ(): CameraBasisXZ;
   resize(width: number, height: number): void;

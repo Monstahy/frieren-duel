@@ -743,7 +743,9 @@ function bootstrap(): void {
     }
 
     if (webglAvailable && !webglContextLost) {
-      scene.sync(activeSim, frameEvents, rawDt, settings);
+      const localSlot: 0 | 1 =
+        screenMode === 'MATCH' && activeSim.mode === 'online_2p' && net.getSlot() === 1 ? 1 : 0;
+      scene.sync(activeSim, frameEvents, rawDt, settings, localSlot);
     }
 
     renderUI();
