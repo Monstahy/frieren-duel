@@ -686,27 +686,24 @@ export function buildArena(
           segmentHitsCircle(camPos.x, camPos.z, targetB.x, targetB.z, p.x, p.z, blocksRadius) ||
           segmentHitsCircle(camPos.x, camPos.z, midX, midZ, p.x, p.z, blocksRadius);
 
-        const targetFade = occluded ? 0 : 1;
+        const targetFade = occluded ? 0.4 : 1;
         p.fade += (targetFade - p.fade) * fadeStep;
         if (Math.abs(targetFade - p.fade) < 0.01) {
           p.fade = targetFade;
         }
 
-        const isVisible = p.fade > 0.04;
-        p.group.visible = isVisible;
-        if (isVisible) {
-          const isOpaque = p.fade >= 0.99;
-          for (let j = 0; j < p.materials.length; j++) {
-            const entry = p.materials[j]!;
-            const nextOpacity = entry.baseOpacity * p.fade;
-            const wantTransparent = !isOpaque || entry.baseOpacity < 1;
-            if (entry.mat.transparent !== wantTransparent) {
-              entry.mat.transparent = wantTransparent;
-              entry.mat.needsUpdate = true;
-            }
-            entry.mat.depthWrite = isOpaque && entry.baseOpacity >= 1;
-            entry.mat.opacity = nextOpacity;
+        p.group.visible = true;
+        const isOpaque = p.fade >= 0.99;
+        for (let j = 0; j < p.materials.length; j++) {
+          const entry = p.materials[j]!;
+          const nextOpacity = entry.baseOpacity * p.fade;
+          const wantTransparent = !isOpaque || entry.baseOpacity < 1;
+          if (entry.mat.transparent !== wantTransparent) {
+            entry.mat.transparent = wantTransparent;
+            entry.mat.needsUpdate = true;
           }
+          entry.mat.depthWrite = isOpaque && entry.baseOpacity >= 1;
+          entry.mat.opacity = nextOpacity;
         }
       }
     },
