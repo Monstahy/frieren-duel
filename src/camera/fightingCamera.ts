@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { CameraBasisXZ, CameraMode } from '../contracts';
-import type { ArenaPillar, SimState } from '../sim/types';
+import type { SimState } from '../sim/types';
 
 export interface FightingCameraHandle {
   camera: THREE.PerspectiveCamera;
@@ -19,38 +19,6 @@ function dampVec3(
 ): void {
   const f = 1 - Math.exp(-lambda * dt);
   current.lerp(target, f);
-}
-
-/**
- * Checks if segment A->B intersects an upright pillar cylinder and returns hit fraction [0..1] or null.
- */
-function segmentIntersectsPillarXZ(
-  ax: number,
-  az: number,
-  bx: number,
-  bz: number,
-  ay: number,
-  by: number,
-  p: ArenaPillar,
-): number | null {
-  const dx = bx - ax;
-  const dz = bz - az;
-  const fx = ax - p.x;
-  const fz = az - p.z;
-  const rad = p.radius + 0.65;
-  const a = dx * dx + dz * dz;
-  if (a < 1e-6) return null;
-  const b = 2 * (fx * dx + fz * dz);
-  const c = fx * fx + fz * fz - rad * rad;
-  let disc = b * b - 4 * a * c;
-  if (disc < 0) return null;
-  disc = Math.sqrt(disc);
-  const t = (-b - disc) / (2 * a);
-  if (t > 0.05 && t < 0.98) {
-    const hitY = ay + (by - ay) * t;
-    if (hitY < p.height + 0.5) return t;
-  }
-  return null;
 }
 
 export function createFightingCamera(aspect = 16 / 9): FightingCameraHandle {
@@ -203,25 +171,7 @@ export function createFightingCamera(aspect = 16 / 9): FightingCameraHandle {
       // Clamp camera softly inside reasonable ceiling & above floor
       desiredPos.y = Math.max(1.35, Math.min(18, desiredPos.y));
 
-      // Pillar occlusion avoidance (gently lift / pull inward if a pillar blocks view)
-      for (const p of state.pillars) {
-        const hitT = segmentIntersectsPillarXZ(
-          desiredLook.x,
-          desiredLook.z,
-          desiredPos.x,
-          desiredPos.z,
-          desiredLook.y,
-          desiredPos.y,
-          p,
-        );
-        if (hitT !== null) {
-          desiredPos.y = Math.min(16, desiredPos.y + 2.2);
-          desiredPos.x = THREE.MathUtils.lerp(desiredLook.x, desiredPos.x, Math.max(0.58, hitT));
-          desiredPos.z = THREE.MathUtils.lerp(desiredLook.z, desiredPos.z, Math.max(0.58, hitT));
-        }
-      }
-
-      // Smooth damping
+      // Smooth damping (columns fade to 40% opacity in arenaBuilder instead of pushing the camera)
       dampVec3(smoothPos, desiredPos, state.phase === 'TITLE' ? 4.0 : 6.8, safeDt);
       dampVec3(smoothLook, desiredLook, 8.5, safeDt);
 
