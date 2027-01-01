@@ -74,13 +74,27 @@ const ACTION_BINDINGS: Readonly<Record<string, readonly KeyMapping[]>> = Object.
 
 const CLASH_MASH_MASK = ActionFlag.Primary | ActionFlag.Heavy | ActionFlag.Special;
 
+const TEXT_INPUT_TYPES = new Set([
+  'text',
+  'password',
+  'search',
+  'email',
+  'number',
+  'tel',
+  'url',
+]);
+
 function isEditableElement(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
     return false;
   }
   const tag = target.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+  if (tag === 'TEXTAREA' || tag === 'SELECT') {
     return true;
+  }
+  if (tag === 'INPUT') {
+    const type = ((target as HTMLInputElement).type || 'text').toLowerCase();
+    return TEXT_INPUT_TYPES.has(type);
   }
   return target.isContentEditable;
 }

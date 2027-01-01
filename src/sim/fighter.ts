@@ -554,7 +554,7 @@ export function stepFighter(
     if (hasFlag(input.actions, ActionFlag.ManaStance)) {
       fighter.stanceHoldFrames += 1;
       if (
-        fighter.stanceHoldFrames === STANCE_HOLD_UNLEASH_FRAMES &&
+        fighter.stanceHoldFrames >= STANCE_HOLD_UNLEASH_FRAMES &&
         fighter.stance !== 'unleash' &&
         (fighter.mana > MANA_RULES.unleashMinManaCutoff || state.training.infiniteMana)
       ) {

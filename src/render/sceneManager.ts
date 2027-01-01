@@ -56,6 +56,8 @@ export function createSceneAdapter(options?: SceneManagerOptions): SceneAdapter 
   let elapsed = 0;
   let width = 1280;
   let height = 720;
+  const targetPosA = new THREE.Vector3();
+  const targetPosB = new THREE.Vector3();
 
   let handleContextLost: ((e: Event) => void) | null = null;
   let handleContextRestored: (() => void) | null = null;
@@ -421,6 +423,11 @@ export function createSceneAdapter(options?: SceneManagerOptions): SceneAdapter 
 
       // Update fighting camera
       camHandle.update(state, settings.cameraMode, elapsed, safeDt);
+
+      // Hide/fade columns that sit between the camera and the fighters
+      targetPosA.set(state.fighters[0].pos.x, state.fighters[0].pos.y + 1.2, state.fighters[0].pos.z);
+      targetPosB.set(state.fighters[1].pos.x, state.fighters[1].pos.y + 1.2, state.fighters[1].pos.z);
+      arena?.updatePillarOcclusion(camHandle.camera.position, targetPosA, targetPosB, safeDt);
 
       // Render via Composer (medium/high with bloom) OR direct renderer (low / SwiftShader!)
       if (qualityConfig.useComposer && composer) {

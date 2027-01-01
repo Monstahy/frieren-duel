@@ -18,6 +18,12 @@ export interface ArenaHandle {
   hemiLight: THREE.HemisphereLight;
   fog: THREE.Fog;
   update(time: number, dt: number, skyDimTarget: number): void;
+  updatePillarOcclusion(
+    camPos: THREE.Vector3,
+    targetA: THREE.Vector3,
+    targetB: THREE.Vector3,
+    dt: number,
+  ): void;
   triggerWallBouncePulse(): void;
   dispose(): void;
 }
@@ -201,6 +207,40 @@ export function buildArena(
   group.add(boundaryWall);
 
   // === BUILD SOLID COLLISION PILLARS EXACTLY FROM ARENA_CONFIG.pillars ===
+  interface PillarOccluder {
+    group: THREE.Group;
+    x: number;
+    z: number;
+    radius: number;
+    height: number;
+    materials: Array<{ mat: THREE.Material; baseOpacity: number }>;
+    fade: number;
+  }
+
+  const pillarOccluders: PillarOccluder[] = [];
+  const registerPillar = (
+    pGroup: THREE.Group,
+    x: number,
+    z: number,
+    radius: number,
+    height: number,
+  ): void => {
+    const mats: Array<{ mat: THREE.Material; baseOpacity: number }> = [];
+    const clonedMap = new Map<THREE.Material, THREE.Material>();
+    pGroup.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      const orig = obj.material as THREE.Material;
+      let cloned = clonedMap.get(orig);
+      if (!cloned) {
+        cloned = orig.clone();
+        clonedMap.set(orig, cloned);
+        mats.push({ mat: cloned, baseOpacity: cloned.opacity });
+      }
+      obj.material = cloned;
+    });
+    pillarOccluders.push({ group: pGroup, x, z, radius, height, materials: mats, fade: 1 });
+  };
+
   const rotatingRings: THREE.Object3D[] = [];
   const flickeringFlames: THREE.Mesh[] = [];
   const mistCards: THREE.Mesh[] = [];
@@ -244,6 +284,7 @@ export function buildArena(
       cap.castShadow = castShadows;
       pGroup.add(cap);
 
+      registerPillar(pGroup, p.x, p.z, p.radius, p.height);
       group.add(pGroup);
     }
 
@@ -251,8 +292,10 @@ export function buildArena(
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2 + 0.25;
       const dist = cfg.radius + 7;
+      const archX = Math.cos(a) * dist;
+      const archZ = Math.sin(a) * dist;
       const arch = new THREE.Group();
-      arch.position.set(Math.cos(a) * dist, 0, Math.sin(a) * dist);
+      arch.position.set(archX, 0, archZ);
       arch.rotation.y = -a + Math.PI * 0.5;
       const colH = 10 + (i % 2) * 3;
       for (const s of [-1, 1]) {
@@ -265,6 +308,7 @@ export function buildArena(
         lintel.position.y = colH + 0.6;
         arch.add(lintel);
       }
+      registerPillar(arch, archX, archZ, 4.2, colH + 1.5);
       group.add(arch);
     }
 
@@ -362,6 +406,7 @@ export function buildArena(
       runeBand.position.y = p.height * 0.55;
       oGroup.add(runeBand);
 
+      registerPillar(oGroup, p.x, p.z, p.radius, p.height);
       group.add(oGroup);
     }
 
@@ -404,10 +449,15 @@ export function buildArena(
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
       const dist = cfg.radius + 4;
+      const colX = Math.cos(a) * dist;
+      const colZ = Math.sin(a) * dist;
+      const colGroup = new THREE.Group();
       const col = new THREE.Mesh(new THREE.BoxGeometry(2.4, 15, 2.4), darkStoneMat);
-      col.position.set(Math.cos(a) * dist, 7.5, Math.sin(a) * dist);
+      col.position.set(colX, 7.5, colZ);
       col.rotation.y = -a;
-      group.add(col);
+      colGroup.add(col);
+      registerPillar(colGroup, colX, colZ, 1.8, 15);
+      group.add(colGroup);
 
       const brazierX = Math.cos(a) * (cfg.radius - 1.2);
       const brazierZ = Math.sin(a) * (cfg.radius - 1.2);
@@ -475,6 +525,7 @@ export function buildArena(
         );
         rGroup.add(shard);
       }
+      registerPillar(rGroup, p.x, p.z, p.radius, p.height);
       group.add(rGroup);
     }
 
@@ -582,6 +633,82 @@ export function buildArena(
         m.rotation.z = time * (i % 2 === 0 ? 0.06 : -0.05);
       }
       if (driftData) updateDriftParticles(driftData, time, safeDt);
+    },
+    updatePillarOcclusion(
+      camPos: THREE.Vector3,
+      targetA: THREE.Vector3,
+      targetB: THREE.Vector3,
+      dt: number,
+    ) {
+      const safeDt = Math.min(Math.max(dt, 0.001), 0.05);
+      const midX = (targetA.x + targetB.x) * 0.5;
+      const midZ = (targetA.z + targetB.z) * 0.5;
+
+      const segmentHitsCircle = (
+        ax: number,
+        az: number,
+        bx: number,
+        bz: number,
+        cx: number,
+        cz: number,
+        r: number,
+      ): boolean => {
+        const dx = bx - ax;
+        const dz = bz - az;
+        const lenSq = dx * dx + dz * dz;
+        if (lenSq < 1e-6) {
+          const ex = cx - ax;
+          const ez = cz - az;
+          return ex * ex + ez * ez <= r * r;
+        }
+        let t = ((cx - ax) * dx + (cz - az) * dz) / lenSq;
+        if (t < 0) t = 0;
+        else if (t > 1) t = 1;
+        const px = ax + dx * t;
+        const pz = az + dz * t;
+        const ex = cx - px;
+        const ez = cz - pz;
+        return ex * ex + ez * ez <= r * r;
+      };
+
+      const fadeStep = Math.min(1, safeDt * 12);
+
+      for (let i = 0; i < pillarOccluders.length; i++) {
+        const p = pillarOccluders[i]!;
+        const dxCam = camPos.x - p.x;
+        const dzCam = camPos.z - p.z;
+        const nearCam = dxCam * dxCam + dzCam * dzCam < (p.radius + 3.2) * (p.radius + 3.2);
+        const blocksRadius = p.radius + 1.15;
+
+        const occluded =
+          nearCam ||
+          segmentHitsCircle(camPos.x, camPos.z, targetA.x, targetA.z, p.x, p.z, blocksRadius) ||
+          segmentHitsCircle(camPos.x, camPos.z, targetB.x, targetB.z, p.x, p.z, blocksRadius) ||
+          segmentHitsCircle(camPos.x, camPos.z, midX, midZ, p.x, p.z, blocksRadius);
+
+        const targetFade = occluded ? 0 : 1;
+        p.fade += (targetFade - p.fade) * fadeStep;
+        if (Math.abs(targetFade - p.fade) < 0.01) {
+          p.fade = targetFade;
+        }
+
+        const isVisible = p.fade > 0.04;
+        p.group.visible = isVisible;
+        if (isVisible) {
+          const isOpaque = p.fade >= 0.99;
+          for (let j = 0; j < p.materials.length; j++) {
+            const entry = p.materials[j]!;
+            const nextOpacity = entry.baseOpacity * p.fade;
+            const wantTransparent = !isOpaque || entry.baseOpacity < 1;
+            if (entry.mat.transparent !== wantTransparent) {
+              entry.mat.transparent = wantTransparent;
+              entry.mat.needsUpdate = true;
+            }
+            entry.mat.depthWrite = isOpaque && entry.baseOpacity >= 1;
+            entry.mat.opacity = nextOpacity;
+          }
+        }
+      }
     },
     triggerWallBouncePulse() {
       wallBouncePulse = 1.0;

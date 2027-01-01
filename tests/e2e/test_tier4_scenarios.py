@@ -16,6 +16,7 @@ from helpers import (
     get_canvas_rect,
     get_snapshot,
     hold_key_ms,
+    launch_match,
     open_game,
     open_select_for_mode,
     save_screenshot,
