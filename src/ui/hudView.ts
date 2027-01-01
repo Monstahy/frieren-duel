@@ -33,6 +33,7 @@ interface FighterHudRefs {
   comboWrap: HTMLElement;
   comboCount: HTMLElement;
   comboMeta: HTMLElement;
+  bottomCluster: HTMLElement;
 }
 
 export interface HudView {
@@ -175,7 +176,6 @@ export function createHudView(callbacks: UICallbacks): HudView {
     resBox.appendChild(resTrack);
 
     subGauges.appendChild(barrierBox);
-    subGauges.appendChild(resBox);
 
     // Cooldown mini-pips
     const cdRow = document.createElement('div');
@@ -197,7 +197,24 @@ export function createHudView(callbacks: UICallbacks): HudView {
     panel.appendChild(hpTrack);
     panel.appendChild(manaRow);
     panel.appendChild(subGauges);
-    panel.appendChild(cdRow);
+
+    // Bottom corner cluster (SFV-inspired CA/Burst gauge + cooldown pills)
+    const bottomCluster = document.createElement('div');
+    bottomCluster.className = `hud-bottom-cluster hud-bottom-${num}`;
+    const burstCap = document.createElement('span');
+    burstCap.className = 'hud-burst-cap';
+    burstCap.textContent = 'BURST';
+    const resRow = document.createElement('div');
+    resRow.className = 'hud-res-row';
+    if (slot === 0) {
+      resRow.appendChild(resBox);
+      resRow.appendChild(burstCap);
+    } else {
+      resRow.appendChild(burstCap);
+      resRow.appendChild(resBox);
+    }
+    bottomCluster.appendChild(cdRow);
+    bottomCluster.appendChild(resRow);
 
     // Combo badge (side cluster)
     const comboWrap = document.createElement('div');
@@ -233,6 +250,7 @@ export function createHudView(callbacks: UICallbacks): HudView {
       comboWrap,
       comboCount,
       comboMeta,
+      bottomCluster,
     };
   };
 
@@ -411,12 +429,19 @@ export function createHudView(callbacks: UICallbacks): HudView {
   practicePanel.appendChild(dummyRow);
   practicePanel.appendChild(telemetryLine);
 
+  // Bottom bar (SFV-inspired corner Burst/Resonance gauges)
+  const bottomBar = document.createElement('div');
+  bottomBar.className = 'hud-bottom';
+  bottomBar.appendChild(p1Refs.bottomCluster);
+  bottomBar.appendChild(p2Refs.bottomCluster);
+
   root.appendChild(topBar);
   root.appendChild(clashWrap);
   root.appendChild(calloutEl);
   root.appendChild(cutInEl);
   root.appendChild(popupsEl);
   root.appendChild(midRow);
+  root.appendChild(bottomBar);
   root.appendChild(practicePanel);
 
   const updateFighter = (
@@ -459,6 +484,7 @@ export function createHudView(callbacks: UICallbacks): HudView {
     const resPct = Math.round((f.resonance / Math.max(1, f.maxResonance)) * 100);
     refs.resFill.style.width = pct(f.resonance, f.maxResonance);
     refs.resFill.classList.toggle('ready', resPct >= 100);
+    refs.bottomCluster.classList.toggle('ready', resPct >= 100);
     refs.resVal.textContent = resPct >= 100 ? 'READY' : `${resPct}%`;
 
     refs.pipEls[0].classList.toggle('won', f.roundWins >= 1);

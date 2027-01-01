@@ -411,6 +411,8 @@ export function createMenuViews(callbacks: UICallbacks): MenuViews {
 
   const p1Side = document.createElement('div');
   p1Side.className = 'matchup-side p1';
+  const p1CrestEl = document.createElement('div');
+  p1CrestEl.className = 'matchup-diamond-frame p1';
   const p1Tag = document.createElement('span');
   p1Tag.className = 'matchup-label';
   p1Tag.textContent = 'Player 1';
@@ -421,6 +423,7 @@ export function createMenuViews(callbacks: UICallbacks): MenuViews {
   p1QuoteEl.className = 'matchup-quote';
   const p1StatsEl = document.createElement('div');
   p1StatsEl.className = 'card-role tabular';
+  p1Side.appendChild(p1CrestEl);
   p1Side.appendChild(p1Tag);
   p1Side.appendChild(p1NameEl);
   p1Side.appendChild(p1QuoteEl);
@@ -432,6 +435,8 @@ export function createMenuViews(callbacks: UICallbacks): MenuViews {
 
   const p2Side = document.createElement('div');
   p2Side.className = 'matchup-side p2';
+  const p2CrestEl = document.createElement('div');
+  p2CrestEl.className = 'matchup-diamond-frame p2';
   const p2Tag = document.createElement('span');
   p2Tag.className = 'matchup-label';
   p2Tag.textContent = 'Rival';
@@ -442,6 +447,7 @@ export function createMenuViews(callbacks: UICallbacks): MenuViews {
   p2QuoteEl.className = 'matchup-quote';
   const p2StatsEl = document.createElement('div');
   p2StatsEl.className = 'card-role tabular';
+  p2Side.appendChild(p2CrestEl);
   p2Side.appendChild(p2Tag);
   p2Side.appendChild(p2NameEl);
   p2Side.appendChild(p2QuoteEl);
@@ -904,10 +910,12 @@ export function createMenuViews(callbacks: UICallbacks): MenuViews {
     const p2Cfg = ROSTER[selection.p2];
     const arenaCfg = ARENAS[selection.arenaId];
 
+    p1CrestEl.innerHTML = getFighterCrestSVG(selection.p1, p1Cfg.palette.trim);
     p1NameEl.textContent = p1Cfg.name;
     p1QuoteEl.textContent = `"${p1Cfg.quote}"`;
     p1StatsEl.textContent = `HP ${p1Cfg.maxHp} · MP ${p1Cfg.maxMana} · BRR ${p1Cfg.barrierIntegrity}`;
 
+    p2CrestEl.innerHTML = getFighterCrestSVG(selection.p2, p2Cfg.palette.accent);
     p2Tag.textContent =
       selection.mode === 'local_2p'
         ? 'Player 2'
