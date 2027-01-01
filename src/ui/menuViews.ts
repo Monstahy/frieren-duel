@@ -57,6 +57,7 @@ const MODE_LABELS: Readonly<Record<MatchMode, string>> = {
   arcade: 'Arcade',
   vs_cpu: 'VS CPU',
   local_2p: 'Local 2P',
+  online_2p: 'Online 2P',
   practice: 'Practice',
 };
 
@@ -135,6 +136,16 @@ export function createMenuViews(callbacks: UICallbacks): MenuViews {
   titleMenu.appendChild(
     makeModeBtn('btn-mode-local-2p', 'Local 2P', 'Split Keyboard', 'local_2p'),
   );
+  const onlineBtn = document.createElement('button');
+  onlineBtn.type = 'button';
+  onlineBtn.className = 'ui-btn title-mode-btn';
+  onlineBtn.dataset.testid = 'btn-mode-online';
+  onlineBtn.innerHTML = `<span class="title-mode-label">Online Versus</span><span class="title-mode-sub">Room Code</span>`;
+  onlineBtn.addEventListener('click', () => {
+    callbacks.onUnlockAudio();
+    callbacks.onOpenOnlineLobby?.();
+  });
+  titleMenu.appendChild(onlineBtn);
   titleMenu.appendChild(
     makeModeBtn('btn-mode-practice', 'Practice', 'Sandbox', 'practice'),
   );

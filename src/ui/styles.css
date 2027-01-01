@@ -1345,3 +1345,135 @@
     gap: 0.48rem 0.8rem;
   }
 }
+
+/* ==================== ONLINE MULTIPLAYER MODAL & BADGE ==================== */
+.online-modal-panel {
+  max-width: 480px;
+  width: min(92vw, 480px);
+}
+
+.online-entry-view,
+.online-room-view {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.online-wide-btn {
+  width: 100%;
+  padding: 0.85rem 1.2rem;
+  font-size: 0.96rem;
+}
+
+.online-or-divider {
+  text-align: center;
+  font-size: 0.7rem;
+  letter-spacing: 0.16em;
+  color: rgba(232, 237, 245, 0.55);
+  margin: 0.15rem 0;
+}
+
+.online-join-row {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.online-code-input {
+  flex: 1;
+  background: rgba(12, 16, 26, 0.9);
+  border: 1px solid rgba(243, 211, 122, 0.45);
+  color: #f3d37a;
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 1.25rem;
+  letter-spacing: 0.35em;
+  text-align: center;
+  text-transform: uppercase;
+  padding: 0.55rem 0.75rem;
+  border-radius: 4px;
+  outline: none;
+}
+
+.online-code-input:focus {
+  border-color: #f3d37a;
+  box-shadow: 0 0 0 2px rgba(243, 211, 122, 0.25);
+}
+
+.online-code-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  background: rgba(12, 16, 26, 0.8);
+  border: 1px solid rgba(243, 211, 122, 0.35);
+  padding: 0.65rem 0.85rem;
+  border-radius: 6px;
+}
+
+.online-code-label {
+  font-size: 0.66rem;
+  letter-spacing: 0.14em;
+  color: rgba(232, 237, 245, 0.65);
+}
+
+.online-code-value {
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 1.45rem;
+  letter-spacing: 0.24em;
+  color: #f3d37a;
+  margin-right: auto;
+}
+
+.online-ping-badge {
+  font-size: 0.72rem;
+  color: #7ee8fa;
+  padding: 0.18rem 0.45rem;
+  border-radius: 4px;
+  background: rgba(126, 232, 250, 0.12);
+}
+
+.online-status-pill {
+  text-align: center;
+  font-size: 0.82rem;
+  letter-spacing: 0.04em;
+  padding: 0.45rem 0.75rem;
+  border-radius: 4px;
+  background: rgba(243, 211, 122, 0.1);
+  color: #f3d37a;
+  border: 1px solid rgba(243, 211, 122, 0.28);
+}
+
+.online-status-pill.ready {
+  background: rgba(94, 234, 160, 0.12);
+  color: #72f2b0;
+  border-color: rgba(94, 234, 160, 0.35);
+}
+
+.online-selectors {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.online-error {
+  background: rgba(255, 86, 86, 0.15);
+  border: 1px solid rgba(255, 107, 107, 0.5);
+  color: #ffb3b3;
+  font-size: 0.82rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: 4px;
+  margin-bottom: 0.65rem;
+}
+
+.online-hud-badge {
+  position: fixed;
+  top: 0.65rem;
+  right: 5.5rem;
+  z-index: 40;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  padding: 0.25rem 0.55rem;
+  border-radius: 4px;
+  background: rgba(12, 16, 26, 0.72);
+  border: 1px solid rgba(243, 211, 122, 0.35);
+  color: #f3d37a;
+  pointer-events: none;
+}

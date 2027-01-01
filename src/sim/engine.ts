@@ -401,3 +401,96 @@ export function toReadOnlySnapshot(state: SimState, meta: RenderMeta): ReadOnlyG
     }),
   ) as ReadOnlyGameSnapshot;
 }
+
+export interface OnlineStatePatch {
+  tick: number;
+  rngState: number;
+  phase: SimState['phase'];
+  phaseTimer: number;
+  round: number;
+  roundTimer: number;
+  suddenDeath: boolean;
+  hitstopFrames: number;
+  slowmoFrames: number;
+  cutInOwner: SimState['cutInOwner'];
+  cutInSpellName: string;
+  cutInTimer: number;
+  cutInFrames: number;
+  roundWinner: SimState['roundWinner'];
+  winner: SimState['winner'];
+  lastCallout: string | null;
+  lastCalloutTimer: number;
+  eventCount: number;
+  nextUid: number;
+  fighters: SimState['fighters'];
+  spells: SimState['spells'];
+  pendingStrikes: SimState['pendingStrikes'];
+  afterimages: SimState['afterimages'];
+  beamClash: SimState['beamClash'];
+}
+
+export function extractOnlineState(state: SimState): OnlineStatePatch {
+  return {
+    tick: state.tick,
+    rngState: state.rngState,
+    phase: state.phase,
+    phaseTimer: state.phaseTimer,
+    round: state.round,
+    roundTimer: state.roundTimer,
+    suddenDeath: state.suddenDeath,
+    hitstopFrames: state.hitstopFrames,
+    slowmoFrames: state.slowmoFrames,
+    cutInOwner: state.cutInOwner,
+    cutInSpellName: state.cutInSpellName,
+    cutInTimer: state.cutInTimer,
+    cutInFrames: state.cutInFrames,
+    roundWinner: state.roundWinner,
+    winner: state.winner,
+    lastCallout: state.lastCallout,
+    lastCalloutTimer: state.lastCalloutTimer,
+    eventCount: state.eventCount,
+    nextUid: state.nextUid,
+    fighters: state.fighters,
+    spells: state.spells,
+    pendingStrikes: state.pendingStrikes,
+    afterimages: state.afterimages,
+    beamClash: state.beamClash,
+  };
+}
+
+export function applyOnlineState(target: SimState, patch: OnlineStatePatch): void {
+  if (!patch || typeof patch !== 'object') return;
+  target.tick = patch.tick;
+  target.rngState = patch.rngState;
+  target.phase = patch.phase;
+  target.phaseTimer = patch.phaseTimer;
+  target.round = patch.round;
+  target.roundTimer = patch.roundTimer;
+  target.suddenDeath = patch.suddenDeath;
+  target.hitstopFrames = patch.hitstopFrames;
+  target.slowmoFrames = patch.slowmoFrames;
+  target.cutInOwner = patch.cutInOwner;
+  target.cutInSpellName = patch.cutInSpellName;
+  target.cutInTimer = patch.cutInTimer;
+  target.cutInFrames = patch.cutInFrames;
+  target.roundWinner = patch.roundWinner;
+  target.winner = patch.winner;
+  target.lastCallout = patch.lastCallout;
+  target.lastCalloutTimer = patch.lastCalloutTimer;
+  target.eventCount = patch.eventCount;
+  target.nextUid = patch.nextUid;
+  if (Array.isArray(patch.fighters) && patch.fighters.length === 2) {
+    target.fighters = [patch.fighters[0], patch.fighters[1]];
+  }
+  if (Array.isArray(patch.spells)) {
+    target.spells = patch.spells;
+  }
+  if (Array.isArray(patch.pendingStrikes)) {
+    target.pendingStrikes = patch.pendingStrikes;
+  }
+  if (Array.isArray(patch.afterimages)) {
+    target.afterimages = patch.afterimages;
+  }
+  target.beamClash = patch.beamClash ?? null;
+}
+

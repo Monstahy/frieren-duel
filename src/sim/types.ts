@@ -1,6 +1,6 @@
 export type FighterId = 'frieren' | 'fern' | 'aura' | 'ubel' | 'serie';
 export type ArenaId = 'sanctuary' | 'dungeon' | 'citadel';
-export type MatchMode = 'arcade' | 'vs_cpu' | 'local_2p' | 'practice';
+export type MatchMode = 'arcade' | 'vs_cpu' | 'local_2p' | 'online_2p' | 'practice';
 export type AIDifficulty = 'easy' | 'normal' | 'hard' | 'archmage';
 export type GamePhase =
   | 'TITLE'

@@ -11,6 +11,7 @@ import type {
 import { createFixedLoop } from './core/fixedLoop';
 import { cloneInputFrame, EMPTY_INPUT, type InputFrame } from './core/inputTypes';
 import { createBrowserInput } from './platform/browserInput';
+import { createNetClient, type OnlineLobbyState } from './platform/netClient';
 import {
   loadSettings,
   resetSettings as resetStoredSettings,
@@ -19,10 +20,12 @@ import {
 import { createSceneAdapter } from './render/sceneManager';
 import {
   advanceArcadeStage,
+  applyOnlineState,
   applyTrainingFlags,
   computeAIInput,
   createAttractSim,
   createSim,
+  extractOnlineState,
   resetRound,
   stepSimTick,
   toReadOnlySnapshot,
@@ -35,6 +38,7 @@ import type {
   TrainingDummyBehavior,
   TrainingFlags,
 } from './sim/types';
+import { createOnlineModal } from './ui/onlineModal';
 import { createUIAdapter } from './ui/uiManager';
 
 const APP_VERSION = '1.0.0';
@@ -75,10 +79,198 @@ function bootstrap(): void {
   let rafId: number | null = null;
   let disposed = false;
 
+  // Online multiplayer state
+  let onlineLobby: OnlineLobbyState = {
+    p1: 'frieren',
+    p2: 'fern',
+    arenaId: 'sanctuary',
+  };
+  let onlineError: string | null = null;
+  let onlineStatusText = '';
+  let remoteLatestInput: InputFrame = cloneInputFrame(EMPTY_INPUT);
+  let remotePendingPressed = 0;
+  let remotePendingReleased = 0;
+  let remotePendingClashMash = false;
+  let pendingOnlineEvents: SimEvent[] = [];
+  let hostSyncTickCounter = 0;
+  let lastSyncedPhase: GamePhase | null = null;
+  let onlineLocalPaused = false;
+
   const fixedLoop = createFixedLoop();
   const audio = createAudioAdapter();
   const input = createBrowserInput();
   const ui = createUIAdapter();
+
+  const net = createNetClient({
+    onRoomCreated(code, _slot, lobby) {
+      onlineLobby = { ...lobby };
+      onlineError = null;
+      onlineStatusText = `Share code ${code} with your opponent…`;
+      syncOnlineModal();
+    },
+    onRoomJoined(_code, _slot, lobby) {
+      onlineLobby = { ...lobby };
+      onlineError = null;
+      onlineStatusText = 'Connected! Pick your mage and wait for Host.';
+      syncOnlineModal();
+    },
+    onPeerJoined(lobby) {
+      onlineLobby = { ...lobby };
+      onlineError = null;
+      onlineStatusText = 'Opponent connected! Ready to duel.';
+      syncOnlineModal();
+    },
+    onPeerLeft() {
+      onlineError = 'Opponent disconnected.';
+      onlineStatusText = 'Waiting for opponent to join…';
+      if (matchSim && matchSim.mode === 'online_2p') {
+        returnToScreen('TITLE');
+        onlineModal.open();
+      }
+      syncOnlineModal();
+    },
+    onLobbyState(lobby) {
+      onlineLobby = { ...lobby };
+      syncOnlineModal();
+    },
+    onGuestFighter(fighterId, lobby) {
+      onlineLobby = { ...lobby, p2: fighterId };
+      syncOnlineModal();
+    },
+    onStartMatch(config) {
+      onlineError = null;
+      onlineModal.close();
+      resetRemoteInputBuffer();
+      startMatch({ ...config, mode: 'online_2p' });
+    },
+    onReturnToLobby(lobby) {
+      onlineLobby = { ...lobby };
+      returnToScreen('TITLE');
+      onlineModal.open();
+      syncOnlineModal();
+    },
+    onRemoteInput(_slot, _tick, frame) {
+      remoteLatestInput = {
+        moveX: typeof frame.moveX === 'number' ? frame.moveX : 0,
+        moveZ: typeof frame.moveZ === 'number' ? frame.moveZ : 0,
+        actions: typeof frame.actions === 'number' ? frame.actions : 0,
+        justPressed: 0,
+        justReleased: 0,
+        clashMash: false,
+      };
+      remotePendingPressed |= typeof frame.justPressed === 'number' ? frame.justPressed : 0;
+      remotePendingReleased |= typeof frame.justReleased === 'number' ? frame.justReleased : 0;
+      if (frame.clashMash) remotePendingClashMash = true;
+    },
+    onStateSync(statePatch, events) {
+      if (!matchSim || matchSim.mode !== 'online_2p') return;
+      if (net.getSlot() !== 1) return;
+      applyOnlineState(matchSim, statePatch);
+      if (events.length > 0) {
+        for (let i = 0; i < events.length; i += 1) {
+          pendingOnlineEvents.push(events[i]!);
+        }
+        audio.handleEvents(events, matchSim);
+      }
+    },
+    onPingMs() {
+      syncOnlineModal();
+    },
+    onError(message) {
+      onlineError = message;
+      syncOnlineModal();
+    },
+  });
+
+  const onlineModal = createOnlineModal({
+    onCreateRoom(lobby) {
+      onlineError = null;
+      onlineLobby = { ...lobby };
+      net.createRoom(onlineLobby);
+    },
+    onJoinRoom(code) {
+      if (code.length !== 4) {
+        onlineError = 'Enter a valid 4-character room code.';
+        syncOnlineModal();
+        return;
+      }
+      onlineError = null;
+      net.joinRoom(code);
+    },
+    onLeaveRoom() {
+      net.leaveRoom();
+      onlineError = null;
+      onlineStatusText = '';
+      syncOnlineModal();
+    },
+    onHostLobbyChange(lobby) {
+      onlineLobby = { ...lobby };
+      net.sendLobbyState(onlineLobby);
+      syncOnlineModal();
+    },
+    onGuestFighterChange(fighterId) {
+      onlineLobby = { ...onlineLobby, p2: fighterId };
+      net.sendGuestFighter(fighterId);
+      syncOnlineModal();
+    },
+    onStartOnlineMatch(lobby) {
+      onlineLobby = { ...lobby };
+      net.sendStartMatch({
+        mode: 'online_2p',
+        fighters: [lobby.p1, lobby.p2],
+        arenaId: lobby.arenaId,
+        difficulty: 'normal',
+        maxRounds: 3,
+      });
+    },
+    onClose() {
+      if (screenMode !== 'MATCH') {
+        net.leaveRoom();
+      }
+      onlineError = null;
+      onlineStatusText = '';
+    },
+  });
+
+  function resetRemoteInputBuffer(): void {
+    remoteLatestInput = cloneInputFrame(EMPTY_INPUT);
+    remotePendingPressed = 0;
+    remotePendingReleased = 0;
+    remotePendingClashMash = false;
+    pendingOnlineEvents = [];
+    hostSyncTickCounter = 0;
+    lastSyncedPhase = null;
+  }
+
+  function consumeRemoteInput(): InputFrame {
+    const frame: InputFrame = {
+      moveX: remoteLatestInput.moveX,
+      moveZ: remoteLatestInput.moveZ,
+      actions: remoteLatestInput.actions,
+      justPressed: remotePendingPressed,
+      justReleased: remotePendingReleased,
+      clashMash: remotePendingClashMash,
+    };
+    remotePendingPressed = 0;
+    remotePendingReleased = 0;
+    remotePendingClashMash = false;
+    return frame;
+  }
+
+  function syncOnlineModal(): void {
+    const code = net.getRoomCode();
+    onlineModal.sync({
+      inRoom: code !== null,
+      roomCode: code ?? '',
+      slot: net.getSlot(),
+      peerConnected: net.hasPeer(),
+      pingMs: net.getPingMs(),
+      statusText: onlineStatusText,
+      errorText: onlineError,
+      lobby: onlineLobby,
+    });
+  }
+
   const scene = createSceneAdapter({
     onContextLost: () => {
       webglContextLost = true;
@@ -138,6 +330,21 @@ function bootstrap(): void {
       snapshot.phase = screenMode;
       snapshot.paused = false;
     }
+    const roomCode = net.getRoomCode();
+    const netSlot = net.getSlot();
+    if (screenMode === 'MATCH' && matchSim?.mode === 'online_2p' && roomCode && netSlot !== null) {
+      snapshot.paused = onlineLocalPaused;
+      if (onlineLocalPaused && snapshot.phase !== 'MATCH_END') {
+        snapshot.phase = 'PAUSED';
+      }
+      snapshot.online = {
+        active: true,
+        roomCode,
+        slot: netSlot,
+        pingMs: net.getPingMs(),
+        peerConnected: net.hasPeer(),
+      };
+    }
     ui.render(snapshot, settings);
   };
 
@@ -148,6 +355,12 @@ function bootstrap(): void {
       matchSim.phase === 'TITLE' ||
       matchSim.phase === 'SELECT'
     ) {
+      return;
+    }
+    if (matchSim.mode === 'online_2p') {
+      onlineLocalPaused = nextPaused;
+      if (nextPaused) input.clearAll();
+      renderUI();
       return;
     }
     if (nextPaused && !matchSim.paused) {
@@ -176,6 +389,7 @@ function bootstrap(): void {
     if (settings.showHitboxes && nextSim.mode === 'practice') {
       applyTrainingFlags(nextSim, { showHitboxes: true });
     }
+    onlineLocalPaused = false;
     matchSim = nextSim;
     screenMode = 'MATCH';
     fixedLoop.reset();
@@ -189,6 +403,7 @@ function bootstrap(): void {
   };
 
   const returnToScreen = (screen: 'TITLE' | 'SELECT'): void => {
+    onlineLocalPaused = false;
     screenMode = screen;
     matchSim = null;
     fixedLoop.reset();
@@ -232,10 +447,12 @@ function bootstrap(): void {
   const callbacks: UICallbacks = {
     onNavigate(screen) {
       audio.unlock();
+      if (net.getRoomCode()) net.leaveRoom();
       returnToScreen(screen);
     },
     onStartMatch(config) {
       audio.unlock();
+      if (net.getRoomCode()) net.leaveRoom();
       startMatch(config);
     },
     onNextArcadeStage() {
@@ -279,11 +496,23 @@ function bootstrap(): void {
     },
     onRematch() {
       audio.unlock();
+      if (matchSim?.mode === 'online_2p' && net.getRoomCode()) {
+        if (net.getSlot() === 0) {
+          net.sendRematch(lastMatchConfig);
+        } else {
+          onlineError = 'Waiting for Host to start rematch…';
+        }
+        return;
+      }
       startMatch(lastMatchConfig);
     },
     onRestartRound() {
       audio.unlock();
       if (!matchSim) return;
+      if (matchSim.mode === 'online_2p' && net.getSlot() === 0 && net.getRoomCode()) {
+        net.sendRematch(lastMatchConfig);
+        return;
+      }
       matchSim.paused = false;
       resetRound(matchSim);
       fixedLoop.reset();
@@ -298,10 +527,16 @@ function bootstrap(): void {
     },
     onReturnToSelect() {
       audio.unlock();
+      if (matchSim?.mode === 'online_2p' && net.getRoomCode()) {
+        net.leaveRoom();
+      }
       returnToScreen('SELECT');
     },
     onReturnToTitle() {
       audio.unlock();
+      if (matchSim?.mode === 'online_2p' && net.getRoomCode()) {
+        net.leaveRoom();
+      }
       returnToScreen('TITLE');
     },
     onUpdateSettings(patch) {
@@ -346,9 +581,16 @@ function bootstrap(): void {
       scene.dispose();
       initRenderer();
     },
+    onOpenOnlineLobby() {
+      onlineError = null;
+      onlineStatusText = '';
+      syncOnlineModal();
+      onlineModal.open();
+    },
   };
 
   ui.mount(uiRoot, callbacks);
+  document.body.appendChild(onlineModal.element);
   audio.applySettings(settings);
   initRenderer();
   syncMusicContext('TITLE');
@@ -384,10 +626,7 @@ function bootstrap(): void {
 
   const pollInputsForSim = (sim: SimState): [InputFrame, InputFrame] => {
     if (screenMode === 'TITLE' || screenMode === 'SELECT') {
-      return [
-        computeAIInput(sim, 0),
-        computeAIInput(sim, 1),
-      ];
+      return [computeAIInput(sim, 0), computeAIInput(sim, 1)];
     }
 
     const basis =
@@ -395,6 +634,15 @@ function bootstrap(): void {
         ? scene.getCameraBasisXZ()
         : { rightX: 1, rightZ: 0, forwardX: 0, forwardZ: -1 };
     const [p1Frame, p2Frame] = input.pollFrames(basis, sim.mode);
+
+    if (sim.mode === 'online_2p') {
+      const localFrame = onlineLocalPaused ? cloneInputFrame(EMPTY_INPUT) : p1Frame;
+      net.sendInput(sim.tick, localFrame);
+      const remoteFrame = consumeRemoteInput();
+      return net.getSlot() === 0
+        ? [localFrame, remoteFrame]
+        : [remoteFrame, localFrame];
+    }
 
     if (sim.mode === 'local_2p') {
       return [p1Frame, p2Frame];
@@ -425,9 +673,14 @@ function bootstrap(): void {
     }
 
     if (input.isPausePressed()) {
-      const closedModal = ui.closeTopModal();
-      if (!closedModal && screenMode === 'MATCH' && matchSim) {
-        setPaused(!matchSim.paused);
+      if (onlineModal.isOpen()) {
+        onlineModal.close();
+        if (screenMode !== 'MATCH') net.leaveRoom();
+      } else {
+        const closedModal = ui.closeTopModal();
+        if (!closedModal && screenMode === 'MATCH' && matchSim) {
+          setPaused(matchSim.mode === 'online_2p' ? !onlineLocalPaused : !matchSim.paused);
+        }
       }
     }
 
@@ -436,14 +689,43 @@ function bootstrap(): void {
     }
 
     const activeSim = currentDisplaySim();
-    const isPaused = screenMode === 'MATCH' && activeSim.paused;
+    const isOnline = screenMode === 'MATCH' && activeSim.mode === 'online_2p';
+    // In online mode, keep sim running even if local pause menu is open so opponent never freezes.
+    const isPaused = screenMode === 'MATCH' && !isOnline && activeSim.paused;
     const frameEvents: SimEvent[] = [];
+
+    if (isOnline && pendingOnlineEvents.length > 0) {
+      for (let i = 0; i < pendingOnlineEvents.length; i += 1) {
+        frameEvents.push(pendingOnlineEvents[i]!);
+      }
+      pendingOnlineEvents = [];
+    }
 
     fixedLoop.advance(rawDt, isPaused, () => {
       const inputs = pollInputsForSim(activeSim);
       const tickEvents = stepSimTick(activeSim, inputs);
       for (let i = 0; i < tickEvents.length; i += 1) {
         frameEvents.push(tickEvents[i]!);
+      }
+
+      // Host broadcasts authoritative state snapshot at ~20 Hz (and on phase transitions).
+      if (isOnline && net.getSlot() === 0) {
+        hostSyncTickCounter += 1;
+        const phaseChanged = activeSim.phase !== lastSyncedPhase;
+        const importantEvent = tickEvents.some(
+          (e) =>
+            e.type === 'roundStart' ||
+            e.type === 'roundEnd' ||
+            e.type === 'matchEnd' ||
+            e.type === 'beamClashStart' ||
+            e.type === 'beamClashEnd' ||
+            e.type === 'ultimateCutIn',
+        );
+        if (hostSyncTickCounter >= 3 || phaseChanged || importantEvent) {
+          hostSyncTickCounter = 0;
+          lastSyncedPhase = activeSim.phase;
+          net.sendStateSync(extractOnlineState(activeSim), tickEvents);
+        }
       }
     });
 
@@ -476,6 +758,8 @@ function bootstrap(): void {
       disposed = true;
       if (rafId !== null) window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', onResize);
+      net.dispose();
+      onlineModal.dispose();
       input.dispose();
       audio.dispose();
       scene.dispose();

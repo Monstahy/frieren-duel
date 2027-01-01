@@ -13,6 +13,7 @@ export interface ExtendedUIAdapter extends UIAdapter {
 
 export function createUIAdapter(): ExtendedUIAdapter {
   let shell: HTMLElement | null = null;
+  let onlineBadgeRef: HTMLElement | null = null;
   let hudView: HudView | null = null;
   let menuViews: MenuViews | null = null;
   let fallbackView: FallbackView | null = null;
@@ -34,6 +35,11 @@ export function createUIAdapter(): ExtendedUIAdapter {
       shell = document.createElement('div');
       shell.className = 'ui-root-shell';
 
+      const onlineBadge = document.createElement('div');
+      onlineBadge.className = 'online-hud-badge ui-hidden tabular';
+      onlineBadge.dataset.testid = 'online-hud-badge';
+      onlineBadgeRef = onlineBadge;
+
       hudView = createHudView(callbacks);
       menuViews = createMenuViews(callbacks);
       fallbackView = createFallbackView(() => {
@@ -45,6 +51,7 @@ export function createUIAdapter(): ExtendedUIAdapter {
       });
 
       shell.appendChild(hudView.element);
+      shell.appendChild(onlineBadge);
       shell.appendChild(menuViews.titleEl);
       shell.appendChild(menuViews.selectEl);
       shell.appendChild(menuViews.pauseEl);
@@ -67,6 +74,17 @@ export function createUIAdapter(): ExtendedUIAdapter {
 
     render(snapshot: UIStateSnapshot, settings: UserSettings): void {
       if (!hudView || !menuViews) return;
+
+      if (onlineBadgeRef) {
+        const o = snapshot.online;
+        const showBadge = Boolean(o && o.active && snapshot.phase !== 'TITLE' && snapshot.phase !== 'SELECT');
+        onlineBadgeRef.classList.toggle('ui-hidden', !showBadge);
+        if (showBadge && o) {
+          const pingStr = o.pingMs > 0 ? `${o.pingMs} ms` : '-- ms';
+          const role = o.slot === 0 ? 'HOST' : 'GUEST';
+          onlineBadgeRef.textContent = `ROOM ${o.roomCode} · ${role} · ${pingStr}`;
+        }
+      }
 
       const phase = snapshot.phase;
       const paused = snapshot.paused || phase === 'PAUSED';
@@ -140,6 +158,7 @@ export function createUIAdapter(): ExtendedUIAdapter {
       menuViews = null;
       fallbackView = null;
       shell = null;
+      onlineBadgeRef = null;
       callbacksRef = null;
       lastPhase = null;
       lastPaused = null;

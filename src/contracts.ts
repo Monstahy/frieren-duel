@@ -293,6 +293,13 @@ export interface UIStateSnapshot {
   activeSpellCount: number;
   eventCount: number;
   recentPopups?: DamagePopupHint[];
+  online?: {
+    active: boolean;
+    roomCode: string;
+    slot: 0 | 1;
+    pingMs: number;
+    peerConnected: boolean;
+  };
 }
 
 export interface ReadOnlyGameSnapshot {
@@ -475,6 +482,7 @@ export interface UICallbacks {
   onSetDummyBehavior(behavior: TrainingDummyBehavior): void;
   onUnlockAudio(): void;
   onReloadRenderer?(): void;
+  onOpenOnlineLobby?(): void;
 }
 
 export interface CameraBasisXZ {
