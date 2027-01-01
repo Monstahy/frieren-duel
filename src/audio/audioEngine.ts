@@ -1056,26 +1056,24 @@ export function createAudioAdapter(): ExtendedAudioAdapter {
       return;
     }
     if (spellSlot === 'primaryCharged' || id.includes('beam')) {
-      if (!playBufferSfx(zoltraakBuffer, pos, 0.72)) {
-        playMagicCircleChime(pos);
-        playChargedBeam(pos);
-      }
+      playMagicCircleChime(pos);
+      playChargedBeam(pos);
+      playBufferSfx(zoltraakBuffer, pos, 0.85);
       return;
     }
     if (spellSlot === 'ultimate') {
-      if (!playBufferSfx(zoltraakBuffer, pos, 0.85)) {
-        playChargedBeam(pos);
-      }
+      playChargedBeam(pos);
+      playBufferSfx(zoltraakBuffer, pos, 0.9);
       playJudradjimThunder(pos);
       return;
     }
     if (spellSlot === 'primary' || id.includes('rapid')) {
-      if (!playBufferSfx(smallBlastBuffer, pos, 0.58)) {
+      if (!playBufferSfx(smallBlastBuffer, pos, 0.9)) {
         playZoltraakQuick(pos);
       }
       return;
     }
-    if (!playBufferSfx(smallBlastBuffer, pos, 0.62)) {
+    if (!playBufferSfx(smallBlastBuffer, pos, 0.85)) {
       playMagicCircleChime(pos);
       playZoltraakQuick(pos);
     }
