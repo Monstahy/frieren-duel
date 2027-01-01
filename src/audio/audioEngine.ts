@@ -80,15 +80,97 @@ export function createAudioAdapter(): ExtendedAudioAdapter {
   let musicTimerId: number | null = null;
   let musicStep = 0;
 
+  let zoltraakBuffer: AudioBuffer | null = null;
+  let smallBlastBuffer: AudioBuffer | null = null;
+  let customSfxLoading = false;
+  let battleOstEl: HTMLAudioElement | null = null;
+  let fettyWapEl: HTMLAudioElement | null = null;
+
+  const ensureMusicElements = (): void => {
+    if (typeof Audio === 'undefined') return;
+    if (!battleOstEl) {
+      battleOstEl = new Audio('./audio/background_ost.mp3');
+      battleOstEl.loop = true;
+      battleOstEl.preload = 'auto';
+    }
+    if (!fettyWapEl) {
+      fettyWapEl = new Audio('./audio/fetty_wap.mp3');
+      fettyWapEl.loop = true;
+      fettyWapEl.preload = 'auto';
+    }
+  };
+
+  const syncBattleTrack = (): void => {
+    if (disposed) return;
+    ensureMusicElements();
+    const vol = settings.muted
+      ? 0
+      : clamp(settings.masterVolume, 0, 1) * clamp(settings.musicVolume, 0, 1);
+    const shouldPlayCustom = musicContext === 'battle' && !paused && unlocked && vol > 0.001;
+    const activeEl = settings.fettyWapMode ? fettyWapEl : battleOstEl;
+    const otherEl = settings.fettyWapMode ? battleOstEl : fettyWapEl;
+
+    if (otherEl && !otherEl.paused) {
+      otherEl.pause();
+    }
+    if (activeEl) {
+      activeEl.volume = clamp(vol, 0, 1);
+      if (shouldPlayCustom) {
+        if (activeEl.paused) {
+          void activeEl.play().catch(() => {
+            // Autoplay blocked until next gesture.
+          });
+        }
+      } else if (!activeEl.paused) {
+        activeEl.pause();
+      }
+    }
+  };
+
+  const loadCustomSfx = (audioCtx: AudioContext): void => {
+    if (customSfxLoading || typeof fetch === 'undefined') return;
+    customSfxLoading = true;
+    const loadOne = (url: string, assign: (buf: AudioBuffer) => void): void => {
+      void fetch(url)
+        .then((res) => (res.ok ? res.arrayBuffer() : null))
+        .then((data) => (data ? audioCtx.decodeAudioData(data) : null))
+        .then((decoded) => {
+          if (decoded && !disposed) assign(decoded);
+        })
+        .catch(() => {
+          // Gracefully fall back to procedural synth SFX.
+        });
+    };
+    loadOne('./audio/zoltraak.mp3', (buf) => {
+      zoltraakBuffer = buf;
+    });
+    loadOne('./audio/small_blast.mp3', (buf) => {
+      smallBlastBuffer = buf;
+    });
+  };
+
+  const playBufferSfx = (buffer: AudioBuffer | null, pos: Vec3 | undefined, gainLevel: number): boolean => {
+    if (!ctx || !buffer || !canPlay()) return false;
+    const out = createSfxOutput(pos, gainLevel);
+    if (!out) return false;
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(out);
+    src.start(ctx.currentTime);
+    return true;
+  };
+
   const updateGains = (): void => {
-    if (!ctx || !masterGain || !sfxGain || !musicGain) return;
-    const now = ctx.currentTime;
-    const mVol = settings.muted ? 0 : clamp(settings.masterVolume, 0, 1);
-    const sVol = clamp(settings.sfxVolume, 0, 1);
-    const muVol = clamp(settings.musicVolume, 0, 1) * (paused ? 0.22 : 1.0);
-    masterGain.gain.setTargetAtTime(mVol, now, 0.03);
-    sfxGain.gain.setTargetAtTime(sVol, now, 0.03);
-    musicGain.gain.setTargetAtTime(muVol, now, 0.08);
+    if (ctx && masterGain && sfxGain && musicGain) {
+      const now = ctx.currentTime;
+      const mVol = settings.muted ? 0 : clamp(settings.masterVolume, 0, 1);
+      const sVol = clamp(settings.sfxVolume, 0, 1);
+      const muVol = clamp(settings.musicVolume, 0, 1);
+      masterGain.gain.setTargetAtTime(mVol, now, 0.03);
+      sfxGain.gain.setTargetAtTime(sVol, now, 0.03);
+      musicGain.gain.setTargetAtTime(muVol, now, 0.08);
+    }
+    syncBattleTrack();
   };
 
   const ensureNoiseBuffers = (audioCtx: AudioContext): void => {
@@ -786,17 +868,16 @@ export function createAudioAdapter(): ExtendedAudioAdapter {
   };
 
   const scheduleAmbientNote = (): void => {
-    if (disposed || !ctx || !musicGain || ctx.state !== 'running' || paused) return;
+    if (disposed || !ctx || !musicGain || ctx.state !== 'running') return;
+    if (musicContext === 'battle' && !paused) return;
     if (settings.muted || settings.musicVolume <= 0.001 || settings.masterVolume <= 0.001) {
       return;
     }
 
     const prog =
-      musicContext === 'battle'
-        ? BATTLE_PROGRESSION
-        : musicContext === 'victory'
-          ? VICTORY_PROGRESSION
-          : TITLE_PROGRESSION;
+      musicContext === 'victory'
+        ? VICTORY_PROGRESSION
+        : TITLE_PROGRESSION;
 
     const barIndex = Math.floor(musicStep / 4) % prog.length;
     const noteIndex = musicStep % 4;
@@ -805,7 +886,7 @@ export function createAudioAdapter(): ExtendedAudioAdapter {
 
     const now = ctx.currentTime;
     const noteFreq = chord.arp[noteIndex] ?? 440;
-    const isBattle = musicContext === 'battle';
+    const isBattle = false;
 
     // Celesta / Harp arpeggio pluck
     const harp = ctx.createOscillator();
@@ -867,7 +948,7 @@ export function createAudioAdapter(): ExtendedAudioAdapter {
       musicTimerId = null;
     }
     if (disposed || typeof window === 'undefined' || !ctx) return;
-    const intervalMs = musicContext === 'battle' ? 660 : musicContext === 'victory' ? 880 : 1000;
+    const intervalMs = musicContext === 'victory' ? 880 : 1000;
     musicTimerId = window.setInterval(scheduleAmbientNote, intervalMs);
   };
 
@@ -895,6 +976,7 @@ export function createAudioAdapter(): ExtendedAudioAdapter {
         masterGain.connect(ctx.destination);
 
         ensureNoiseBuffers(ctx);
+        loadCustomSfx(ctx);
         updateGains();
         restartMusicTimer();
       }
@@ -904,12 +986,14 @@ export function createAudioAdapter(): ExtendedAudioAdapter {
           .resume()
           .then(() => {
             unlocked = ctx?.state === 'running';
+            syncBattleTrack();
           })
           .catch(() => {
             // Autoplay blocked; will retry on next gesture.
           });
       } else {
         unlocked = ctx.state === 'running';
+        syncBattleTrack();
       }
     } catch {
       // Gracefully no-op when Web Audio is unavailable.
@@ -943,22 +1027,30 @@ export function createAudioAdapter(): ExtendedAudioAdapter {
       playReelseidenSlash(pos);
       return;
     }
-    if (spellSlot === 'primaryCharged') {
-      playMagicCircleChime(pos);
-      playChargedBeam(pos);
+    if (spellSlot === 'primaryCharged' || id.includes('beam')) {
+      if (!playBufferSfx(zoltraakBuffer, pos, 0.72)) {
+        playMagicCircleChime(pos);
+        playChargedBeam(pos);
+      }
       return;
     }
     if (spellSlot === 'ultimate') {
-      playChargedBeam(pos);
+      if (!playBufferSfx(zoltraakBuffer, pos, 0.85)) {
+        playChargedBeam(pos);
+      }
       playJudradjimThunder(pos);
       return;
     }
-    if (id.includes('rapid')) {
-      playZoltraakQuick(pos);
+    if (spellSlot === 'primary' || id.includes('rapid')) {
+      if (!playBufferSfx(smallBlastBuffer, pos, 0.58)) {
+        playZoltraakQuick(pos);
+      }
       return;
     }
-    playMagicCircleChime(pos);
-    playZoltraakQuick(pos);
+    if (!playBufferSfx(smallBlastBuffer, pos, 0.62)) {
+      playMagicCircleChime(pos);
+      playZoltraakQuick(pos);
+    }
   };
 
   return {
@@ -1079,12 +1171,23 @@ export function createAudioAdapter(): ExtendedAudioAdapter {
       musicContext = nextCtx;
       musicStep = 0;
       restartMusicTimer();
+      syncBattleTrack();
     },
 
     dispose(): void {
       if (disposed) return;
       disposed = true;
       stopClashLoop();
+      if (battleOstEl) {
+        battleOstEl.pause();
+        battleOstEl.src = '';
+        battleOstEl = null;
+      }
+      if (fettyWapEl) {
+        fettyWapEl.pause();
+        fettyWapEl.src = '';
+        fettyWapEl = null;
+      }
       if (musicTimerId !== null && typeof window !== 'undefined') {
         window.clearInterval(musicTimerId);
         musicTimerId = null;

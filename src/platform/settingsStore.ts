@@ -45,6 +45,7 @@ export function sanitizeSettings(raw: unknown): UserSettings {
     cameraMode: asCameraMode(src.cameraMode, DEFAULT_SETTINGS.cameraMode),
     showDamageNumbers: asBoolean(src.showDamageNumbers, DEFAULT_SETTINGS.showDamageNumbers),
     showHitboxes: asBoolean(src.showHitboxes, DEFAULT_SETTINGS.showHitboxes),
+    fettyWapMode: asBoolean(src.fettyWapMode, DEFAULT_SETTINGS.fettyWapMode),
   };
 }
 

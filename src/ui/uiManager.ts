@@ -24,7 +24,7 @@ export function createUIAdapter(): ExtendedUIAdapter {
   let gestureListener: (() => void) | null = null;
 
   const settingsKey = (s: UserSettings): string =>
-    `${s.masterVolume}|${s.sfxVolume}|${s.musicVolume}|${s.muted}|${s.quality}|${s.bloomEnabled}|${s.cameraMode}|${s.showDamageNumbers}|${s.showHitboxes}`;
+    `${s.masterVolume}|${s.sfxVolume}|${s.musicVolume}|${s.muted}|${s.quality}|${s.bloomEnabled}|${s.cameraMode}|${s.showDamageNumbers}|${s.showHitboxes}|${s.fettyWapMode}`;
 
   return {
     mount(root: HTMLElement, callbacks: UICallbacks): void {

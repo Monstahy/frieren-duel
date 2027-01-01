@@ -347,6 +347,7 @@ export interface UserSettings {
   cameraMode: CameraMode;
   showDamageNumbers: boolean;
   showHitboxes: boolean;
+  fettyWapMode: boolean;
 }
 
 export const DEFAULT_SETTINGS: Readonly<UserSettings> = Object.freeze({
@@ -359,6 +360,7 @@ export const DEFAULT_SETTINGS: Readonly<UserSettings> = Object.freeze({
   cameraMode: 'dynamic',
   showDamageNumbers: true,
   showHitboxes: false,
+  fettyWapMode: false,
 });
 
 export interface ControlBindingSpec {

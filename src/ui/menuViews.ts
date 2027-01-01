@@ -651,7 +651,14 @@ export function createMenuViews(callbacks: UICallbacks): MenuViews {
 
   const settingsPanel = document.createElement('div');
   settingsPanel.className = 'ui-panel ui-modal';
-  settingsPanel.innerHTML = `<h2 class="ui-modal-title">Settings</h2><div class="ui-hairline"></div>`;
+  const settingsTitleEl = document.createElement('h2');
+  settingsTitleEl.className = 'ui-modal-title';
+  settingsTitleEl.textContent = 'Settings';
+  settingsTitleEl.style.cursor = 'default';
+  const settingsHairline = document.createElement('div');
+  settingsHairline.className = 'ui-hairline';
+  settingsPanel.appendChild(settingsTitleEl);
+  settingsPanel.appendChild(settingsHairline);
 
   const grid = document.createElement('div');
   grid.className = 'settings-grid';
@@ -771,6 +778,29 @@ export function createMenuViews(callbacks: UICallbacks): MenuViews {
   const dmgToggle = makeToggle('settings-damage-numbers', 'Damage Numbers', (v) =>
     callbacks.onUpdateSettings({ showDamageNumbers: v }),
   );
+  const fettyToggle = makeToggle('settings-fetty-wap', 'Fetty Wap Mode (1738)', (v) =>
+    callbacks.onUpdateSettings({ fettyWapMode: v }),
+  );
+  fettyToggle.row.classList.add('ui-hidden');
+  fettyToggle.row.style.color = '#f3d37a';
+
+  let secretClicks = 0;
+  let secretTimer: number | null = null;
+  let secretRevealed = false;
+  settingsTitleEl.addEventListener('click', () => {
+    secretClicks += 1;
+    if (secretTimer !== null) window.clearTimeout(secretTimer);
+    if (secretClicks >= 3) {
+      secretRevealed = true;
+      secretClicks = 0;
+      fettyToggle.row.classList.remove('ui-hidden');
+      return;
+    }
+    secretTimer = window.setTimeout(() => {
+      secretClicks = 0;
+      secretTimer = null;
+    }, 900);
+  });
 
   grid.appendChild(masterVol.row);
   grid.appendChild(sfxVol.row);
@@ -780,6 +810,7 @@ export function createMenuViews(callbacks: UICallbacks): MenuViews {
   grid.appendChild(cameraSel.row);
   grid.appendChild(bloomToggle.row);
   grid.appendChild(dmgToggle.row);
+  grid.appendChild(fettyToggle.row);
 
   const settingsFoot = document.createElement('div');
   settingsFoot.className = 'modal-footer-row';
@@ -943,6 +974,10 @@ export function createMenuViews(callbacks: UICallbacks): MenuViews {
       cameraSel.select.value = settings.cameraMode;
       bloomToggle.input.checked = settings.bloomEnabled;
       dmgToggle.input.checked = settings.showDamageNumbers;
+      fettyToggle.input.checked = settings.fettyWapMode;
+      if (settings.fettyWapMode || secretRevealed) {
+        fettyToggle.row.classList.remove('ui-hidden');
+      }
     },
 
     setVisibleScreen(
