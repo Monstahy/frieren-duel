@@ -80,18 +80,46 @@ export function createAudioAdapter(): ExtendedAudioAdapter {
   let musicTimerId: number | null = null;
   let musicStep = 0;
 
+  const BATTLE_OST_TRACKS = [
+    './audio/background_ost.mp3',
+    './audio/background_ost_2.mp3',
+    './audio/background_ost_3.mp3',
+    './audio/background_ost_4.mp3',
+  ] as const;
+
   let zoltraakBuffer: AudioBuffer | null = null;
   let smallBlastBuffer: AudioBuffer | null = null;
   let customSfxLoading = false;
   let battleOstEl: HTMLAudioElement | null = null;
+  let battleOstIndex = 0;
   let fettyWapEl: HTMLAudioElement | null = null;
+
+  const advanceBattleOstTrack = (): void => {
+    if (disposed || !battleOstEl) return;
+    battleOstIndex = (battleOstIndex + 1) % BATTLE_OST_TRACKS.length;
+    const nextSrc = BATTLE_OST_TRACKS[battleOstIndex] ?? BATTLE_OST_TRACKS[0];
+    battleOstEl.src = nextSrc;
+    battleOstEl.currentTime = 0;
+    const vol = settings.muted
+      ? 0
+      : clamp(settings.masterVolume, 0, 1) * clamp(settings.musicVolume, 0, 1);
+    const shouldPlay =
+      !settings.fettyWapMode && musicContext === 'battle' && !paused && unlocked && vol > 0.001;
+    if (shouldPlay) {
+      battleOstEl.volume = clamp(vol, 0, 1);
+      void battleOstEl.play().catch(() => {
+        // Autoplay blocked until next gesture.
+      });
+    }
+  };
 
   const ensureMusicElements = (): void => {
     if (typeof Audio === 'undefined') return;
     if (!battleOstEl) {
-      battleOstEl = new Audio('./audio/background_ost.mp3');
-      battleOstEl.loop = true;
+      battleOstEl = new Audio(BATTLE_OST_TRACKS[battleOstIndex]);
+      battleOstEl.loop = false;
       battleOstEl.preload = 'auto';
+      battleOstEl.addEventListener('ended', advanceBattleOstTrack);
     }
     if (!fettyWapEl) {
       fettyWapEl = new Audio('./audio/fetty_wap.mp3');
@@ -1179,6 +1207,7 @@ export function createAudioAdapter(): ExtendedAudioAdapter {
       disposed = true;
       stopClashLoop();
       if (battleOstEl) {
+        battleOstEl.removeEventListener('ended', advanceBattleOstTrack);
         battleOstEl.pause();
         battleOstEl.src = '';
         battleOstEl = null;
