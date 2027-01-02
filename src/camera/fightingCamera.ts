@@ -178,9 +178,9 @@ export function createFightingCamera(aspect = 16 / 9): FightingCameraHandle {
       // Clamp camera softly inside reasonable ceiling & above floor
       desiredPos.y = Math.max(1.35, Math.min(18, desiredPos.y));
 
-      // Smooth damping (columns fade to 40% opacity in arenaBuilder instead of pushing the camera)
-      dampVec3(smoothPos, desiredPos, state.phase === 'TITLE' ? 4.0 : 6.8, safeDt);
-      dampVec3(smoothLook, desiredLook, 8.5, safeDt);
+      // Smooth damping (snappy follow for Dissidia/Xenoverse-paced dashes & vertical bursts)
+      dampVec3(smoothPos, desiredPos, state.phase === 'TITLE' ? 4.0 : 10.2, safeDt);
+      dampVec3(smoothLook, desiredLook, 13.0, safeDt);
 
       // Apply impact camera shake
       let sx = 0;

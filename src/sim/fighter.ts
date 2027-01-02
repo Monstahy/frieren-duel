@@ -661,14 +661,24 @@ export function stepFighter(
     fighter.action === 'active' ||
     fighter.action === 'recovery'
   ) {
+    // Dissidia-style dash cancel out of spell recovery to keep aerial exchanges fluid!
+    if (
+      fighter.action === 'recovery' &&
+      fighter.actionTimer <= Math.max(12, Math.ceil(fighter.actionDuration * 0.7)) &&
+      hasFlag(input.justPressed, ActionFlag.Dash) &&
+      tryStartDash(fighter, input, fwd, state, events)
+    ) {
+      return;
+    }
+
     fighter.actionTimer -= 1;
-    // Slight drift decay during casts
+    // Smooth momentum carry during casts (Dissidia-style aerial gliding)
     fighter.pos.x += fighter.vel.x * FIXED_DT_SEC;
     fighter.pos.y += fighter.vel.y * FIXED_DT_SEC;
     fighter.pos.z += fighter.vel.z * FIXED_DT_SEC;
-    fighter.vel.x *= 0.84;
-    fighter.vel.z *= 0.84;
-    if (!fighter.grounded && fighter.vel.y < 0) fighter.vel.y *= 0.85;
+    fighter.vel.x *= 0.89;
+    fighter.vel.z *= 0.89;
+    if (!fighter.grounded && fighter.vel.y < 0) fighter.vel.y *= 0.88;
     resolvePillarCollisions(fighter, cfg.hurtboxRadius, state.pillars);
     resolveArenaBounds(fighter, cfg.hurtboxRadius, state, events);
 
@@ -877,10 +887,10 @@ function applyMovementVelocity(
   const ascend = hasFlag(input.actions, ActionFlag.Ascend);
   const descend = hasFlag(input.actions, ActionFlag.Descend);
   if (ascend && !descend) {
-    fighter.vel.y = 6.8;
+    fighter.vel.y = 9.4;
     fighter.grounded = false;
   } else if (descend && !ascend) {
-    fighter.vel.y = fighter.grounded ? 0 : -8.5;
+    fighter.vel.y = fighter.grounded ? 0 : -12.0;
   } else {
     // Stable hover in mid-air (zero unwanted fall while casting/strafing at altitude)
     fighter.vel.y = 0;
