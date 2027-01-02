@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 
 /**
- * Towering Fresnel mana spire shader for Mana Unleash stance.
+ * Towering blazing anime mana spire shader for Mana Unleash stance:
+ * layered upward flame ribbons, white-hot inner edge, and energetic flicker.
  */
 export function createAuraSpireMaterial(colorHex: string): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
@@ -36,16 +37,18 @@ export function createAuraSpireMaterial(colorHex: string): THREE.ShaderMaterial 
 
       void main() {
         float ndotv = abs(dot(normalize(vNormalView), normalize(vViewDir)));
-        float fresnel = pow(clamp(1.0 - ndotv, 0.0, 1.0), 1.65);
+        float fresnel = pow(clamp(1.0 - ndotv, 0.0, 1.0), 1.4);
 
-        float flameA = 0.5 + 0.5 * sin(vUv.x * 25.132 + uTime * 3.5);
-        float flameB = 0.5 + 0.5 * sin(vUv.y * 12.0 - uTime * 10.0 + flameA * 2.2);
-        float verticalFade = smoothstep(0.0, 0.14, vUv.y) * smoothstep(1.0, 0.18, vUv.y);
+        float flameA = 0.5 + 0.5 * sin(vUv.x * 31.4159 + uTime * 5.2);
+        float flameB = 0.5 + 0.5 * sin(vUv.y * 16.0 - uTime * 15.0 + flameA * 2.8);
+        float flameC = 0.5 + 0.5 * sin(vUv.x * 18.8495 - uTime * 7.0 + vUv.y * 10.0);
+        float verticalFade = smoothstep(0.0, 0.10, vUv.y) * smoothstep(1.0, 0.14, vUv.y);
 
-        vec3 col = mix(uColor, vec3(1.0), fresnel * 0.45 + flameB * 0.18);
-        float a = (fresnel * 0.9 + 0.18) * (0.65 + 0.35 * flameB) * verticalFade * uOpacity;
+        float tongues = smoothstep(0.25, 0.92, flameB * 0.65 + flameC * 0.35);
+        vec3 col = mix(uColor * 1.15, vec3(0.98, 0.99, 1.0), fresnel * 0.55 + tongues * 0.38);
+        float a = (fresnel * 1.05 + 0.24) * (0.58 + 0.52 * tongues) * verticalFade * uOpacity;
         if (a < 0.01) discard;
-        gl_FragColor = vec4(col * 1.25, clamp(a, 0.0, 1.0));
+        gl_FragColor = vec4(col * 1.55, clamp(a, 0.0, 1.0));
       }
     `,
   });
@@ -87,11 +90,11 @@ export function createConcealShimmerMaterial(colorHex: string): THREE.ShaderMate
 
       void main() {
         float ndotv = abs(dot(normalize(vNormalView), normalize(vViewDir)));
-        float edge = pow(clamp(1.0 - ndotv, 0.0, 1.0), 3.0);
-        float scan = 0.5 + 0.5 * sin(vUv.y * 18.0 - uTime * 4.0);
-        float a = edge * (0.35 + 0.25 * scan) * uOpacity;
+        float edge = pow(clamp(1.0 - ndotv, 0.0, 1.0), 2.8);
+        float scan = 0.5 + 0.5 * sin(vUv.y * 22.0 - uTime * 5.2);
+        float a = edge * (0.42 + 0.3 * scan) * uOpacity;
         if (a < 0.01) discard;
-        gl_FragColor = vec4(uColor, clamp(a, 0.0, 0.45));
+        gl_FragColor = vec4(uColor * 1.25, clamp(a, 0.0, 0.52));
       }
     `,
   });

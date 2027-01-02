@@ -71,15 +71,16 @@ function buildLightningGeometry(
   top: THREE.Vector3,
   bottom: THREE.Vector3,
   seed: number,
-  segments = 8,
+  segments = 12,
 ): THREE.BufferGeometry {
   const pts: THREE.Vector3[] = [];
   for (let i = 0; i <= segments; i++) {
     const t = i / segments;
     const p = new THREE.Vector3().lerpVectors(top, bottom, t);
     if (i > 0 && i < segments) {
-      const jitter = Math.sin(seed * 17.3 + i * 9.7) * 0.65;
-      const jitterZ = Math.cos(seed * 13.1 + i * 7.3) * 0.65;
+      const env = Math.sin(t * Math.PI);
+      const jitter = Math.sin(seed * 21.7 + i * 11.3) * (1.15 * env + 0.25);
+      const jitterZ = Math.cos(seed * 17.9 + i * 8.9) * (1.15 * env + 0.25);
       p.x += jitter;
       p.z += jitterZ;
     }
@@ -147,7 +148,7 @@ export function createVFXManager(textures: TextureBank): VFXManager {
   group.add(clashGroup);
 
   // === POOLED BURST PARTICLES (single Points draw call!) ===
-  const MAX_PARTICLES = 360;
+  const MAX_PARTICLES = 720;
   const pPool: BurstParticle[] = [];
   for (let i = 0; i < MAX_PARTICLES; i++) {
     pPool.push({
@@ -175,11 +176,11 @@ export function createVFXManager(textures: TextureBank): VFXManager {
   pGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
   pGeo.setAttribute('color', new THREE.BufferAttribute(pColors, 3));
   const pMat = new THREE.PointsMaterial({
-    size: 0.42,
+    size: 0.52,
     map: textures.glowSprite,
     vertexColors: true,
     transparent: true,
-    opacity: 0.95,
+    opacity: 0.98,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });

@@ -9,18 +9,19 @@ export interface BeamShaderUniforms {
 }
 
 /**
- * Lean O(1) GLSL plasma sheath shader for Zoltraak beams & bolts.
- * Renders a blazing white core wrapped in scrolling cyan/violet/gold energy bands.
+ * High-contrast anime GLSL plasma sheath shader inspired by Frieren's Zoltraak:
+ * blinding white-hot central core wrapped in spiraling sapphire-cyan energy helices,
+ * sharp chromatic corona, and high-frequency energy crackle along the beam axis.
  */
 export function createZoltraakBeamMaterial(
-  colorHex = '#B8F2FF',
+  colorHex = '#7CE8FF',
   accentHex = '#FFFFFF',
 ): THREE.ShaderMaterial {
   const uniforms: BeamShaderUniforms = {
     uTime: { value: 0 },
     uColor: { value: new THREE.Color(colorHex) },
     uAccent: { value: new THREE.Color(accentHex) },
-    uOpacity: { value: 0.95 },
+    uOpacity: { value: 1.0 },
     uPulse: { value: 1.0 },
   };
 
@@ -56,32 +57,42 @@ export function createZoltraakBeamMaterial(
 
       void main() {
         float ndotv = abs(dot(normalize(vNormalView), normalize(vViewDir)));
-        float core = pow(clamp(ndotv, 0.0, 1.0), 1.45);
-        float rim = pow(clamp(1.0 - ndotv, 0.0, 1.0), 2.2);
+        float core = pow(clamp(ndotv, 0.0, 1.0), 1.25);
+        float hotCore = pow(clamp(ndotv, 0.0, 1.0), 3.6);
+        float rim = pow(clamp(1.0 - ndotv, 0.0, 1.0), 1.85);
 
-        // Scrolling spiral energy bands along beam axis (vUv.y)
-        float bandA = 0.5 + 0.5 * sin(vUv.y * 26.0 - uTime * 28.0 + vUv.x * 12.566);
-        float bandB = 0.5 + 0.5 * sin(vUv.y * 14.0 - uTime * 19.0 - vUv.x * 6.283);
-        float streaks = mix(0.68, 1.25, bandA * 0.65 + bandB * 0.35);
+        // Dual counter-scrolling plasma helices + high-speed streaks
+        float helixA = 0.5 + 0.5 * sin(vUv.y * 32.0 - uTime * 34.0 + vUv.x * 18.8495);
+        float helixB = 0.5 + 0.5 * sin(vUv.y * 18.0 - uTime * 24.0 - vUv.x * 12.566);
+        float surge = 0.5 + 0.5 * sin(vUv.y * 9.0 - uTime * 42.0);
+        float streaks = mix(0.72, 1.55, helixA * 0.55 + helixB * 0.3 + surge * 0.15);
 
-        // Smooth fade at extreme ends of cylinder
-        float endFade = smoothstep(0.0, 0.06, vUv.y) * smoothstep(1.0, 0.92, vUv.y);
+        // Subtle electric arc ripple along the beam edges
+        float arcEdge = smoothstep(0.62, 0.96, helixA * helixB) * rim * 1.45;
 
-        vec3 col = mix(uColor, uAccent, smoothstep(0.35, 0.95, core));
-        col += vec3(0.45) * pow(core, 3.0);
-        col *= streaks * (0.95 + 0.15 * sin(uTime * 32.0)) * uPulse;
+        // Crisp fade at extreme tip & origin
+        float endFade = smoothstep(0.0, 0.045, vUv.y) * smoothstep(1.0, 0.90, vUv.y);
 
-        float alpha = (core * 0.85 + rim * 0.55) * endFade * uOpacity;
+        vec3 col = mix(uColor, uAccent, smoothstep(0.28, 0.88, core));
+        col += vec3(0.95, 0.98, 1.0) * hotCore * 1.15;
+        col += mix(uColor, vec3(1.0), 0.55) * arcEdge;
+        col *= streaks * (0.94 + 0.18 * sin(uTime * 38.0)) * uPulse;
+
+        float alpha = (core * 0.92 + rim * 0.65 + arcEdge * 0.5) * endFade * uOpacity;
         gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
       }
     `,
   });
 }
 
+/**
+ * Radiant anime magic-circle shader matching Frieren's sapphire-white Zoltraak arrays:
+ * crisp etched rune lines, pulsing concentric waves, and bright inner bloom flash.
+ */
 export function createMagicCircleMaterial(
   texture: THREE.Texture,
-  colorHex = '#B8F2FF',
-  opacity = 0.92,
+  colorHex = '#7CE8FF',
+  opacity = 0.98,
 ): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -111,9 +122,11 @@ export function createMagicCircleMaterial(
       void main() {
         vec4 tex = texture2D(uMap, vUv);
         float dist = length(vUv - 0.5) * 2.0;
-        float shimmer = 0.88 + 0.22 * sin(dist * 14.0 - uTime * 7.0);
-        vec3 col = mix(uColor, vec3(1.0), tex.r * 0.45) * shimmer * 1.2;
-        float a = tex.a * uOpacity;
+        float shimmer = 0.88 + 0.28 * sin(dist * 18.0 - uTime * 9.5);
+        float coreHalo = exp(-dist * dist * 5.2) * 0.55;
+        vec3 base = mix(uColor * 1.15, vec3(0.96, 0.99, 1.0), tex.r * 0.72 + coreHalo * 0.6);
+        vec3 col = base * shimmer * 1.45;
+        float a = clamp(tex.a * 1.2 + coreHalo * 0.4, 0.0, 1.0) * uOpacity;
         if (a < 0.02) discard;
         gl_FragColor = vec4(col, a);
       }
