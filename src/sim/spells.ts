@@ -341,6 +341,8 @@ function applyHit(state: SimState, events: SimEvent[], p: HitParams): boolean {
   if (!state.training.infiniteHp) {
     target.hp = Math.max(0, target.hp - damage);
   }
+  // Reset barrier regeneration delay (1.0s) on clean hit to reward sustained pressure
+  target.barrierRegenDelay = Math.max(target.barrierRegenDelay, 60);
 
   attacker.comboDamage += damage;
   attacker.lastHitDamage = damage;
