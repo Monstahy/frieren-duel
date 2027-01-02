@@ -81,9 +81,9 @@ export function createSceneAdapter(options?: SceneManagerOptions): SceneAdapter 
       const halfH = Math.max(1, Math.floor(height * 0.5));
       bloomPass = new UnrealBloomPass(
         new THREE.Vector2(halfW, halfH),
-        0.65, // strength (radiant anime spell glow)
-        0.5,  // radius
-        0.72, // threshold (selective bloom on magic cores & circles)
+        0.22, // strength (subtle, glare-free selective glow)
+        0.28, // radius (tight halo)
+        0.94, // threshold (only blinding spell cores bloom)
       );
       composer.addPass(bloomPass);
     }
@@ -198,7 +198,7 @@ export function createSceneAdapter(options?: SceneManagerOptions): SceneAdapter 
 
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.18;
+      renderer.toneMappingExposure = 1.02;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qualityConfig.dprCap));
       renderer.setSize(width, height, false);
       renderer.shadowMap.enabled = qualityConfig.shadowMapType !== null;
