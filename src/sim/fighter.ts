@@ -691,6 +691,7 @@ export function stepFighter(
           fighter.actionDuration = spellCfg.activeFrames;
           if (!fighter.spellSpawnedThisAction) {
             fighter.spellSpawnedThisAction = true;
+            fighter.barrierRegenDelay = Math.max(fighter.barrierRegenDelay, 18);
             callbacks.onSpawnSpell(fighter, fighter.activeSpellSlot, state, events);
           }
         } else if (fighter.action === 'active') {

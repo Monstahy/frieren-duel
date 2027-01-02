@@ -416,7 +416,8 @@ export function spawnSpell(
   const targetChest = getFighterChestPos(target);
   const forward = aimDir(origin, targetChest, { x: caster.lastForwardXZ.x, y: 0, z: caster.lastForwardXZ.z });
 
-  const powerMult = caster.stance === 'unleash' ? MANA_RULES.unleashPowerMult : 1.0;
+  const powerMult =
+    caster.stance === 'unleash' && slot !== 'ultimate' ? MANA_RULES.unleashPowerMult : 1.0;
   const isOffensive = cfg.damage > 0 || cfg.kind === 'bind_ray';
   const concealBonus = isOffensive && caster.concealFirstHitReady;
   if (concealBonus) {
